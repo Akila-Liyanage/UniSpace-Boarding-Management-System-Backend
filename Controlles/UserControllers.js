@@ -2,7 +2,17 @@ const User = require('../Models/UserModel');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
-const EmailOtp = require('../Models/EmailOtpModel');
+let EmailOtp;
+
+const getEmailOtpModel = () => {
+    if (!EmailOtp) {
+        // Loaded lazily so the app can start even if OTP model is not present/used.
+        // OTP endpoints will throw a clear error if the model file is missing.
+        // eslint-disable-next-line global-require
+        EmailOtp = require('../Models/EmailOtpModel');
+    }
+    return EmailOtp;
+};
 
 const getAllUsers = async (req, res, next) => {
 
@@ -206,7 +216,8 @@ const requestRegisterOtp = async (req, res, next) => {
         const resendCooldownSeconds = process.env.OTP_RESEND_COOLDOWN_SECONDS ? Number(process.env.OTP_RESEND_COOLDOWN_SECONDS) : 60;
         const maxSendCount = process.env.OTP_MAX_SEND_COUNT ? Number(process.env.OTP_MAX_SEND_COUNT) : 5;
 
-        let otpDoc = await EmailOtp.findOne({ email: normalizedEmail });
+        const EmailOtpModel = getEmailOtpModel();
+        let otpDoc = await EmailOtpModel.findOne({ email: normalizedEmail });
         if (otpDoc && isLocked(otpDoc)) {
             return res.status(429).json({ message: 'Too many attempts. Please try again later.' });
         }
@@ -228,7 +239,7 @@ const requestRegisterOtp = async (req, res, next) => {
         const expiresAt = new Date(now + otpExpiresMinutes * 60 * 1000);
 
         if (!otpDoc) {
-            otpDoc = new EmailOtp({
+            otpDoc = new EmailOtpModel({
                 email: normalizedEmail,
                 otpHash,
                 expiresAt,

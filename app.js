@@ -1,5 +1,5 @@
-//Erp8H5j88Mi3hjID
 
+//b7Q8uKQAyqul7pUs
 require('dotenv').config();
 
 const express = require("express");
@@ -18,13 +18,15 @@ app.use("/users", routes);
 // MongoDB connection
 const PORT = process.env.PORT || 5000;
 
-mongoose.connect("")
+const MONGODB_URI = process.env.MONGODB_URI || "mongodb+srv://admin:b7Q8uKQAyqul7pUs@cluster0.rgvr9ow.mongodb.net/";
+
+app.listen(PORT, () => {
+    console.log(`🚀 Server running on port ${PORT}`);
+});
+
+mongoose.connect(MONGODB_URI)
     .then(() => {
         console.log("✅ Connected to MongoDB");
-        
-        app.listen(PORT, () => {
-            console.log(`🚀 Server running on port ${PORT}`);
-        });
     })
     .catch((err) => {
         console.error("❌ MongoDB connection error:", err);
