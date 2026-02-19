@@ -5,15 +5,21 @@ require('dotenv').config();
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
-const routes = require("./Routes/UserRouters"); // Match your filename
+const path = require("path");
+const routes = require("./Routes/UserRouters");
+const boardingRoutes = require("./Routes/BoardingRouters");
 const app = express();
 
 // Middleware
-app.use(express.json());//shoud be in upto app.use("/users", routes);
+app.use(express.json());
 app.use(cors());
+
+// Serve uploaded photos as static files
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Routes
 app.use("/users", routes);
+app.use("/boardings", boardingRoutes);
 
 // MongoDB connection
 const PORT = process.env.PORT || 5000;

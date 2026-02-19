@@ -1,0 +1,126 @@
+const Boarding = require('../Models/BoardingModel');
+
+// GET all boardings (admin)
+const getAllBoardings = async (req, res) => {
+    try {
+        const boardings = await Boarding.find().sort({ createdAt: -1 });
+        return res.status(200).json({ boardings });
+    } catch (err) {
+        console.log(err);
+        return res.status(500).json({ message: "Failed to fetch boardings" });
+    }
+};
+
+// GET only published boardings (public browse page)
+const getPublishedBoardings = async (req, res) => {
+    try {
+        const boardings = await Boarding.find({ status: 'published' }).sort({ createdAt: -1 });
+        return res.status(200).json({ boardings });
+    } catch (err) {
+        console.log(err);
+        return res.status(500).json({ message: "Failed to fetch published boardings" });
+    }
+};
+
+// GET boardings submitted by a specific landlord
+const getBoardingsByLandlord = async (req, res) => {
+    const { landlordId } = req.params;
+    try {
+        const boardings = await Boarding.find({ landlordId }).sort({ createdAt: -1 });
+        return res.status(200).json({ boardings });
+    } catch (err) {
+        console.log(err);
+        return res.status(500).json({ message: "Failed to fetch landlord boardings" });
+    }
+};
+
+// POST create new boarding submission
+const createBoarding = async (req, res) => {
+    const {
+        title, description, price, location,
+        nearUniversity, roomType, amenities,
+        contactName, contactPhone, contactEmail,
+        landlordId, landlordName,
+    } = req.body;
+
+    if (!title || !description || !price || !location || !landlordId || !contactName) {
+        return res.status(400).json({ message: "Required fields: title, description, price, location, contactName, landlordId" });
+    }
+
+    // photos stored as relative URL paths
+    const photos = req.files ? req.files.map(f => `/uploads/${f.filename}`) : [];
+
+    // amenities sent as JSON string from frontend
+    let amenitiesArr = [];
+    if (amenities) {
+        try {
+            amenitiesArr = JSON.parse(amenities);
+        } catch {
+            amenitiesArr = Array.isArray(amenities) ? amenities : [amenities];
+        }
+    }
+
+    try {
+        const boarding = new Boarding({
+            title, description,
+            price: Number(price),
+            location,
+            nearUniversity: nearUniversity || '',
+            roomType: roomType || 'Single Room',
+            amenities: amenitiesArr,
+            contactName,
+            contactPhone: contactPhone || '',
+            contactEmail: contactEmail || '',
+            photos,
+            landlordId,
+            landlordName: landlordName || '',
+            status: 'pending',
+        });
+        await boarding.save();
+        return res.status(201).json({ boarding });
+    } catch (err) {
+        console.log(err);
+        return res.status(500).json({ message: "Failed to save boarding" });
+    }
+};
+
+// PUT update boarding status (admin: publish / reject)
+const updateBoardingStatus = async (req, res) => {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!['pending', 'published', 'rejected'].includes(status)) {
+        return res.status(400).json({ message: "Invalid status value" });
+    }
+
+    try {
+        const boarding = await Boarding.findByIdAndUpdate(id, { status }, { new: true });
+        if (!boarding) return res.status(404).json({ message: "Boarding not found" });
+        return res.status(200).json({ boarding });
+    } catch (err) {
+        console.log(err);
+        return res.status(500).json({ message: "Failed to update status" });
+    }
+};
+
+// DELETE a boarding
+const deleteBoarding = async (req, res) => {
+    const { id } = req.params;
+    try {
+        const boarding = await Boarding.findByIdAndDelete(id);
+        if (!boarding) return res.status(404).json({ message: "Boarding not found" });
+        return res.status(200).json({ message: "Boarding deleted successfully" });
+    } catch (err) {
+        console.log(err);
+        return res.status(500).json({ message: "Failed to delete boarding" });
+    }
+};
+
+module.exports = {
+    getAllBoardings,
+    getPublishedBoardings,
+    getBoardingsByLandlord,
+    createBoarding,
+    updateBoardingStatus,
+    deleteBoarding,
+};
