@@ -40,6 +40,7 @@ const upload = multer({
 router.get('/', BoardingController.getAllBoardings);
 router.get('/published', BoardingController.getPublishedBoardings);
 router.get('/landlord/:landlordId', BoardingController.getBoardingsByLandlord);
+router.get('/:id', BoardingController.getBoardingById);
 router.post('/', upload.array('photos', 5), BoardingController.createBoarding);
 router.put('/:id/status', BoardingController.updateBoardingStatus);
 router.delete('/:id', BoardingController.deleteBoarding);

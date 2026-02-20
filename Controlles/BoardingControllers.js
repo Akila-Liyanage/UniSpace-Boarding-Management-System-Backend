@@ -103,6 +103,19 @@ const updateBoardingStatus = async (req, res) => {
     }
 };
 
+// GET a single boarding by ID
+const getBoardingById = async (req, res) => {
+    const { id } = req.params;
+    try {
+        const boarding = await Boarding.findById(id);
+        if (!boarding) return res.status(404).json({ message: 'Boarding not found' });
+        return res.status(200).json({ boarding });
+    } catch (err) {
+        console.log(err);
+        return res.status(500).json({ message: 'Failed to fetch boarding' });
+    }
+};
+
 // DELETE a boarding
 const deleteBoarding = async (req, res) => {
     const { id } = req.params;
@@ -120,6 +133,7 @@ module.exports = {
     getAllBoardings,
     getPublishedBoardings,
     getBoardingsByLandlord,
+    getBoardingById,
     createBoarding,
     updateBoardingStatus,
     deleteBoarding,
