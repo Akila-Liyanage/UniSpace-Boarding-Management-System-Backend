@@ -118,26 +118,40 @@ const loginUser = async (req, res, next) => {
 }
 
 //Update User details
-const updateUser=async(req,res,next)=>{
-    const id=req.params.id;
-    const {name,email,password}=req.body;
+const updateUser = async (req, res, next) => {
+    const id = req.params.id;
+    const { name, email, currentPassword, password } = req.body;
 
-    let Users;
-    try{
-        Users=await User.findByIdAndUpdate(id,{
-            name:name,
-            email:email,
-            password:password
-        });
-        Users=await Users.save();
-    }
-    catch(err){
+    try {
+        const user = await User.findById(id);
+        if (!user) {
+            return res.status(404).json({ message: 'User not found' });
+        }
+
+        // If a new password is provided, verify the current password first
+        if (password) {
+            if (!currentPassword) {
+                return res.status(400).json({ message: 'Current password is required to set a new password' });
+            }
+            const isMatch = await bcrypt.compare(currentPassword, user.password);
+            if (!isMatch) {
+                return res.status(401).json({ message: 'Current password is incorrect' });
+            }
+            user.password = await bcrypt.hash(password, 10);
+        }
+
+        if (name) user.name = name;
+        if (email) user.email = email;
+
+        const updatedUser = await user.save();
+        const safeUser = updatedUser.toObject();
+        delete safeUser.password;
+
+        return res.status(200).json({ Users: safeUser });
+    } catch (err) {
         console.log(err);
+        return res.status(500).json({ message: 'Unable to update profile' });
     }
-    if (!Users) {
-        return res.status(404).json({ message: "Unable To Update" });
-    }
-    return res.status(200).json({ Users });
 }
 //Delete User details
 const deleteUser=async(req,res,next)=>{
