@@ -9,6 +9,9 @@ const path = require("path");
 const routes = require("./Routes/UserRouters");
 const boardingRoutes = require("./Routes/BoardingRouters");
 const chatRoutes = require("./Routes/ChatRouters");
+const issueRoutes = require("./Routes/IssueRouters");
+const advanceRoutes = require("./Routes/AdvancePaymentRouters");
+const maintenanceRoutes = require("./Routes/MaintenanceRouters");
 const app = express();
 
 // Middleware
@@ -22,6 +25,9 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use("/users", routes);
 app.use("/boardings", boardingRoutes);
 app.use("/chat", chatRoutes);
+app.use("/issues", issueRoutes);
+app.use("/advances", advanceRoutes);
+app.use("/maintenance", maintenanceRoutes);
 
 // MongoDB connection
 const PORT = process.env.PORT || 5000;
@@ -39,3 +45,5 @@ mongoose.connect(MONGODB_URI)
     .catch((err) => {
         console.error("❌ MongoDB connection error:", err);
     });
+
+    
