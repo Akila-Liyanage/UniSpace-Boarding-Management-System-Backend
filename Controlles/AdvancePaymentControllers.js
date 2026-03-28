@@ -1,4 +1,5 @@
 const AdvancePayment = require('../Models/AdvancePaymentModel');
+const Boarding = require('../Models/BoardingModel');
 
 const PLATFORM_FEE_PCT = 0.12;
 
@@ -22,6 +23,30 @@ const createPayment = async (req, res) => {
         const amt = Number(amount);
         if (isNaN(amt) || amt <= 0) {
             return res.status(400).json({ success: false, message: 'amount must be a positive number.' });
+        }
+
+        // Fetch boarding to validate amount against actual rent price
+        const boarding = await Boarding.findById(boardingId);
+        if (!boarding) {
+            return res.status(404).json({ success: false, message: 'Boarding not found.' });
+        }
+
+        // Validation: amount must be at least 50% of monthly rent, but not more than 100%
+        const minAdvance = boarding.price / 2;
+        const maxAdvance = boarding.price;
+        
+        if (amt < minAdvance) {
+            return res.status(400).json({
+                success: false,
+                message: `Minimum advance is 50% of monthly rent: LKR ${minAdvance.toLocaleString()}`
+            });
+        }
+        
+        if (amt > maxAdvance) {
+            return res.status(400).json({
+                success: false,
+                message: `Maximum advance is the full monthly rent: LKR ${maxAdvance.toLocaleString()}`
+            });
         }
 
         const platformFee    = Math.round(amt * PLATFORM_FEE_PCT);
