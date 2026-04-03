@@ -16,7 +16,7 @@ const BoardingSchema = new Schema(
         photos: [{ type: String }],
         status: {
             type: String,
-            enum: ['pending', 'published', 'rejected'],
+            enum: ['pending', 'published', 'rejected', 'booked'],
             default: 'pending',
         },
         landlordId: { type: String, required: true },
