@@ -129,6 +129,45 @@ const deleteBoarding = async (req, res) => {
     }
 };
 
+// POST book a boarding (full booking with payment)
+const bookBoarding = async (req, res) => {
+    const { id } = req.params;
+    const { clientDetails, paymentDetails } = req.body;
+
+    if (!clientDetails || !clientDetails.name || !clientDetails.email || !paymentDetails) {
+        return res.status(400).json({ message: "Client details and payment details are required" });
+    }
+
+    try {
+        // Update boarding status to 'booked' to hide from listings
+        const boarding = await Boarding.findByIdAndUpdate(
+            id,
+            { status: 'booked' },
+            { new: true }
+        );
+
+        if (!boarding) {
+            return res.status(404).json({ message: "Boarding not found" });
+        }
+
+        // Optionally: Store booking details in a separate Booking collection (if you create one)
+        // For now, we're just marking the boarding as booked
+
+        return res.status(200).json({
+            message: "Booking completed successfully!",
+            boarding,
+            bookingDetails: {
+                clientName: clientDetails.name,
+                clientEmail: clientDetails.email,
+                timestamp: new Date().toISOString(),
+            },
+        });
+    } catch (err) {
+        console.log(err);
+        return res.status(500).json({ message: "Failed to complete booking" });
+    }
+};
+
 module.exports = {
     getAllBoardings,
     getPublishedBoardings,
@@ -137,4 +176,5 @@ module.exports = {
     createBoarding,
     updateBoardingStatus,
     deleteBoarding,
+    bookBoarding,
 };
