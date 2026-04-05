@@ -14,6 +14,8 @@ const BoardingSchema = new Schema(
         contactPhone: { type: String, default: '' },
         contactEmail: { type: String, default: '' },
         photos: [{ type: String }],
+        latitude: { type: Number, default: 0 },
+        longitude: { type: Number, default: 0 },
         status: {
             type: String,
             enum: ['pending', 'published', 'rejected', 'booked'],

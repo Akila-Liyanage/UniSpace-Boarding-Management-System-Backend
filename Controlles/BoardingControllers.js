@@ -40,7 +40,7 @@ const createBoarding = async (req, res) => {
         title, description, price, location,
         nearUniversity, roomType, amenities,
         contactName, contactPhone, contactEmail,
-        landlordId, landlordName,
+        landlordId, landlordName, latitude, longitude
     } = req.body;
 
     if (!title || !description || !price || !location || !landlordId || !contactName) {
@@ -65,6 +65,8 @@ const createBoarding = async (req, res) => {
             title, description,
             price: Number(price),
             location,
+            latitude: latitude ? Number(latitude) : 0,
+            longitude: longitude ? Number(longitude) : 0,
             nearUniversity: nearUniversity || '',
             roomType: roomType || 'Single Room',
             amenities: amenitiesArr,
@@ -100,6 +102,52 @@ const updateBoardingStatus = async (req, res) => {
     } catch (err) {
         console.log(err);
         return res.status(500).json({ message: "Failed to update status" });
+    }
+};
+
+// PUT update boarding details
+const updateBoarding = async (req, res) => {
+    const { id } = req.params;
+    const {
+        title, description, price, location,
+        nearUniversity, roomType, amenities,
+        contactName, contactPhone, contactEmail,
+        latitude, longitude
+    } = req.body;
+
+    let updateData = {};
+    if (title !== undefined) updateData.title = title;
+    if (description !== undefined) updateData.description = description;
+    if (location !== undefined) updateData.location = location;
+    if (nearUniversity !== undefined) updateData.nearUniversity = nearUniversity;
+    if (roomType !== undefined) updateData.roomType = roomType;
+    if (contactName !== undefined) updateData.contactName = contactName;
+    if (contactPhone !== undefined) updateData.contactPhone = contactPhone;
+    if (contactEmail !== undefined) updateData.contactEmail = contactEmail;
+    
+    if (price !== undefined) updateData.price = Number(price);
+    if (latitude !== undefined) updateData.latitude = Number(latitude);
+    if (longitude !== undefined) updateData.longitude = Number(longitude);
+
+    if (amenities !== undefined) {
+        try {
+            updateData.amenities = JSON.parse(amenities);
+        } catch {
+            updateData.amenities = Array.isArray(amenities) ? amenities : [amenities];
+        }
+    }
+
+    if (req.files && req.files.length > 0) {
+        updateData.photos = req.files.map(f => `/uploads/${f.filename}`);
+    }
+
+    try {
+        const boarding = await Boarding.findByIdAndUpdate(id, updateData, { new: true });
+        if (!boarding) return res.status(404).json({ message: "Boarding not found" });
+        return res.status(200).json({ boarding });
+    } catch (err) {
+        console.log(err);
+        return res.status(500).json({ message: "Failed to update boarding" });
     }
 };
 
@@ -174,6 +222,7 @@ module.exports = {
     getBoardingsByLandlord,
     getBoardingById,
     createBoarding,
+    updateBoarding,
     updateBoardingStatus,
     deleteBoarding,
     bookBoarding,
