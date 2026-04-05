@@ -43,7 +43,6 @@ router.get('/landlord/:landlordId', BoardingController.getBoardingsByLandlord);
 router.post('/book/:id', BoardingController.bookBoarding);
 router.get('/:id', BoardingController.getBoardingById);
 router.post('/', upload.array('photos', 5), BoardingController.createBoarding);
-router.put('/:id', upload.array('photos', 5), BoardingController.updateBoarding);
 router.put('/:id/status', BoardingController.updateBoardingStatus);
 router.delete('/:id', BoardingController.deleteBoarding);
 
