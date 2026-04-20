@@ -2,7 +2,16 @@ const User = require('../Models/UserModel');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
+const { OAuth2Client } = require('google-auth-library');
 let EmailOtp;
+
+const getGoogleClient = () => {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    if (!clientId) {
+        throw new Error('GOOGLE_CLIENT_ID is not configured in backend env');
+    }
+    return new OAuth2Client(clientId);
+};
 
 const getEmailOtpModel = () => {
     if (!EmailOtp) {
@@ -102,6 +111,10 @@ const loginUser = async (req, res, next) => {
             return res.status(401).json({ message: "Invalid credentials" });
         }
 
+        if (!user.password) {
+            return res.status(401).json({ message: 'This account uses Google Sign-In. Please sign in with Google.' });
+        }
+
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
             return res.status(401).json({ message: "Invalid credentials" });
@@ -116,6 +129,62 @@ const loginUser = async (req, res, next) => {
         return res.status(500).json({ message: "Login failed" });
     }
 }
+
+const googleLoginUser = async (req, res, next) => {
+    try {
+        const { credential } = req.body;
+        if (!credential) {
+            return res.status(400).json({ message: 'Google credential is required' });
+        }
+
+        const client = getGoogleClient();
+        const ticket = await client.verifyIdToken({
+            idToken: credential,
+            audience: process.env.GOOGLE_CLIENT_ID,
+        });
+
+        const payload = ticket.getPayload();
+        const email = String(payload?.email || '').trim().toLowerCase();
+        const name = String(payload?.name || '').trim() || 'User';
+        const sub = String(payload?.sub || '').trim();
+
+        if (!email || !sub) {
+            return res.status(400).json({ message: 'Invalid Google token payload' });
+        }
+
+        let user = await User.findOne({ email });
+
+        if (!user) {
+            user = new User({
+                name,
+                email,
+                authProvider: 'google',
+                googleSub: sub,
+                // userType defaults to student
+                password: '',
+            });
+            await user.save();
+        } else {
+            const needsUpdate = user.authProvider !== 'google' || user.googleSub !== sub;
+            if (needsUpdate) {
+                user.authProvider = 'google';
+                user.googleSub = sub;
+                if (!user.name && name) user.name = name;
+                await user.save();
+            }
+        }
+
+        const safeUser = user.toObject();
+        delete safeUser.password;
+        return res.status(200).json({ user: safeUser });
+    } catch (error) {
+        console.log(error);
+        const message = String(error?.message || '').includes('GOOGLE_CLIENT_ID')
+            ? 'Google Sign-In is not configured on the server'
+            : 'Google Sign-In failed';
+        return res.status(500).json({ message });
+    }
+};
 
 //Update User details
 const updateUser = async (req, res, next) => {
@@ -176,6 +245,7 @@ exports.getById = getById;
 exports.updateUser = updateUser;
 exports.deleteUser = deleteUser;
 exports.loginUser = loginUser;
+exports.googleLoginUser = googleLoginUser;
 
 const buildMailer = () => {
     const host = process.env.SMTP_HOST;

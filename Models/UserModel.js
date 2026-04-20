@@ -16,9 +16,21 @@ const UserSchema = new Schema({
         required: false,
         default: "student"
     },
+    authProvider: {
+        type: String,
+        required: false,
+        default: 'local',
+        enum: ['local', 'google'],
+    },
+    googleSub: {
+        type: String,
+        required: false,
+        default: '',
+    },
     password:{
         type:String,
-        required:true,
+        required:false,
+        default: '',
     }
 });
 module.exports = mongoose.model("UserModel", UserSchema); 
