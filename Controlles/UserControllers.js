@@ -132,7 +132,7 @@ const loginUser = async (req, res, next) => {
 
 const googleLoginUser = async (req, res, next) => {
     try {
-        const { credential } = req.body;
+        const { credential, userType } = req.body;
         if (!credential) {
             return res.status(400).json({ message: 'Google credential is required' });
         }
@@ -155,12 +155,14 @@ const googleLoginUser = async (req, res, next) => {
         let user = await User.findOne({ email });
 
         if (!user) {
+            const allowedPublicRoles = new Set(['student', 'landlord']);
+            const resolvedUserType = allowedPublicRoles.has(String(userType)) ? String(userType) : 'student';
             user = new User({
                 name,
                 email,
                 authProvider: 'google',
                 googleSub: sub,
-                // userType defaults to student
+                userType: resolvedUserType,
                 password: '',
             });
             await user.save();
