@@ -1,4 +1,5 @@
 const AdvancePayment = require('../Models/AdvancePaymentModel');
+const { createNotification } = require('./NotificationHelpers');
 
 const PLATFORM_FEE_PCT = 0.12;
 
@@ -43,6 +44,15 @@ const createPayment = async (req, res) => {
         });
 
         await payment.save();
+
+        await createNotification({
+            recipientRole: 'finance_manager',
+            type: 'payment',
+            title: 'Advance payment received',
+            message: `${tenantName || 'A tenant'} submitted LKR ${amt.toLocaleString()} for ${boardingTitle || 'a boarding'}.`,
+            meta: { advanceId: payment._id.toString(), boardingId, tenantId, status: 'pending' },
+        });
+
         res.status(201).json({ success: true, payment });
     } catch (err) {
         res.status(500).json({ success: false, message: err.message });
@@ -81,8 +91,35 @@ const updatePaymentStatus = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Invalid status value.' });
         }
 
+        const previousPayment = await AdvancePayment.findById(id);
         const payment = await AdvancePayment.findByIdAndUpdate(id, { status }, { new: true });
         if (!payment) return res.status(404).json({ success: false, message: 'Payment not found.' });
+
+        if (previousPayment?.tenantEmail) {
+            const statusTitle = status === 'confirmed'
+                ? 'Advance payment confirmed'
+                : status === 'released'
+                    ? 'Advance payment released'
+                    : status === 'refunded'
+                        ? 'Advance payment refunded'
+                        : 'Advance payment pending';
+
+            const statusMessage = status === 'confirmed'
+                ? `Your advance payment for ${payment.boardingTitle || 'this boarding'} has been confirmed.`
+                : status === 'released'
+                    ? `Your advance payment for ${payment.boardingTitle || 'this boarding'} has been released.`
+                    : status === 'refunded'
+                        ? `Your advance payment for ${payment.boardingTitle || 'this boarding'} has been refunded.`
+                        : `Your advance payment for ${payment.boardingTitle || 'this boarding'} is still pending.`;
+
+            await createNotification({
+                recipientEmail: previousPayment.tenantEmail,
+                type: 'payment',
+                title: statusTitle,
+                message: statusMessage,
+                meta: { advanceId: payment._id.toString(), boardingId: payment.boardingId, status },
+            });
+        }
 
         res.json({ success: true, payment });
     } catch (err) {
