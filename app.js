@@ -13,6 +13,7 @@ const chatRoutes = require("./Routes/ChatRouters");
 const issueRoutes = require("./Routes/IssueRouters");
 const advanceRoutes = require("./Routes/AdvancePaymentRouters");
 const maintenanceRoutes = require("./Routes/MaintenanceRouters");
+const notificationRoutes = require("./Routes/NotificationRouters");
 const app = express();
 
 console.log(`🔐 Google Sign-In configured: ${process.env.GOOGLE_CLIENT_ID ? 'YES' : 'NO'}`);
@@ -32,6 +33,7 @@ app.use("/chat", chatRoutes);
 app.use("/issues", issueRoutes);
 app.use("/advances", advanceRoutes);
 app.use("/maintenance", maintenanceRoutes);
+app.use("/notifications", notificationRoutes);
 
 // MongoDB connection
 const PORT = process.env.PORT || 5000;

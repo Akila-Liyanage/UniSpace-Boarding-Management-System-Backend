@@ -1,4 +1,6 @@
 const Boarding = require('../Models/BoardingModel');
+const User = require('../Models/UserModel');
+const { createNotification } = require('./NotificationHelpers');
 
 // GET all boardings (admin)
 const getAllBoardings = async (req, res) => {
@@ -91,13 +93,58 @@ const updateBoardingStatus = async (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
 
-    if (!['pending', 'published', 'rejected'].includes(status)) {
+    if (!['pending', 'published', 'rejected', 'booked'].includes(status)) {
         return res.status(400).json({ message: "Invalid status value" });
     }
 
     try {
+        const previousBoarding = await Boarding.findById(id);
         const boarding = await Boarding.findByIdAndUpdate(id, { status }, { new: true });
         if (!boarding) return res.status(404).json({ message: "Boarding not found" });
+
+        if (previousBoarding && previousBoarding.landlordId) {
+            // Find user by ID or try to find by contact name/email if landlordId is just a name
+            let landlord = null;
+            if (previousBoarding.landlordId.match(/^[0-9a-fA-F]{24}$/)) {
+                landlord = await User.findById(previousBoarding.landlordId);
+            }
+
+            // Fallback: If no user found by ID, try to find by contact email
+            if (!landlord && previousBoarding.contactEmail) {
+                landlord = await User.findOne({ email: previousBoarding.contactEmail });
+            }
+
+            if (landlord && landlord.email) {
+                const title = status === 'published'
+                    ? 'Boarding Approved'
+                    : status === 'rejected'
+                        ? 'Boarding Rejected'
+                        : status === 'booked'
+                            ? 'Boarding Booked'
+                            : `Status Update: ${status}`;
+
+                const message = status === 'published'
+                    ? `Good news! Your listing "${boarding.title}" has been approved and is now visible.`
+                    : status === 'rejected'
+                        ? `Unfortunately, your listing "${boarding.title}" was not approved.`
+                        : status === 'booked'
+                            ? `Listing "${boarding.title}" is now marked as booked.`
+                            : `Your listing "${boarding.title}" status changed to ${status}.`;
+
+                console.log(`[DEBUG] Notifying landlord ${landlord.email} for status ${status}`);
+                await createNotification({
+                    recipientEmail: landlord.email,
+                    recipientRole: landlord.userType || 'landlord',
+                    type: 'system',
+                    title,
+                    message,
+                    meta: { boardingId: boarding._id.toString(), status },
+                });
+            } else {
+                console.log("[DEBUG] Could not find landlord user to notify for landlordId:", previousBoarding.landlordId);
+            }
+        }
+
         return res.status(200).json({ boarding });
     } catch (err) {
         console.log(err);
