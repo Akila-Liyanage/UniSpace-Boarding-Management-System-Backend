@@ -1,5 +1,6 @@
 const MaintenanceRequest = require('../Models/MaintenanceRequestModel');
 const { createNotification } = require('./NotificationHelpers');
+const User = require('../Models/UserModel');
 
 const createMaintenanceRequest = async (req, res) => {
     try {
@@ -109,13 +110,27 @@ const updateMaintenanceStatus = async (req, res) => {
 
         // Notify the requester (boarding owner) when staff updates the request.
         // Uses recipientEmail because frontend queries notifications by email.
-        if (prevStatus !== status && request.requesterEmail) {
+        if (prevStatus !== status) {
+            let recipientEmail = String(request.requesterEmail || '').trim().toLowerCase();
+            if (!recipientEmail && request.requesterId) {
+                try {
+                    const u = await User.findById(request.requesterId);
+                    recipientEmail = String(u?.email || '').trim().toLowerCase();
+                } catch {
+                    // ignore lookup failure
+                }
+            }
+
+            if (!recipientEmail) {
+                return res.status(200).json({ success: true, request });
+            }
+
             const categoryLabel = String(request.category || 'maintenance');
             const addressText = request.address ? ` (${request.address})` : '';
 
             if (status === 'accepted') {
                 await createNotification({
-                    recipientEmail: request.requesterEmail,
+                    recipientEmail,
                     type: 'system',
                     title: 'Maintenance request accepted',
                     message: `Your ${categoryLabel} request${addressText} has been accepted${request.acceptedByName ? ` by ${request.acceptedByName}` : ''}.`,
@@ -125,7 +140,7 @@ const updateMaintenanceStatus = async (req, res) => {
 
             if (status === 'completed') {
                 await createNotification({
-                    recipientEmail: request.requesterEmail,
+                    recipientEmail,
                     type: 'system',
                     title: 'Maintenance request completed',
                     message: `Your ${categoryLabel} request${addressText} has been completed.`,
@@ -135,7 +150,7 @@ const updateMaintenanceStatus = async (req, res) => {
 
             if (status === 'rejected') {
                 await createNotification({
-                    recipientEmail: request.requesterEmail,
+                    recipientEmail,
                     type: 'system',
                     title: 'Maintenance request rejected',
                     message: `Your ${categoryLabel} request${addressText} has been rejected.`,
