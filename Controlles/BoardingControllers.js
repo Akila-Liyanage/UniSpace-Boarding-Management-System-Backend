@@ -214,9 +214,23 @@ const getBoardingById = async (req, res) => {
 // DELETE a boarding
 const deleteBoarding = async (req, res) => {
     const { id } = req.params;
+    const requesterId = req.body?.requesterId || req.query?.requesterId;
+    const requesterRole = String(req.body?.requesterRole || req.query?.requesterRole || '').toLowerCase();
     try {
-        const boarding = await Boarding.findByIdAndDelete(id);
+        const boarding = await Boarding.findById(id);
         if (!boarding) return res.status(404).json({ message: "Boarding not found" });
+
+        // If a landlord is making this request, ensure they only delete their own listing.
+        if (requesterRole === 'landlord') {
+            if (!requesterId) {
+                return res.status(400).json({ message: "requesterId is required for landlord delete" });
+            }
+            if (String(boarding.landlordId) !== String(requesterId)) {
+                return res.status(403).json({ message: "You can only delete your own listings" });
+            }
+        }
+
+        await boarding.deleteOne();
         return res.status(200).json({ message: "Boarding deleted successfully" });
     } catch (err) {
         console.log(err);
