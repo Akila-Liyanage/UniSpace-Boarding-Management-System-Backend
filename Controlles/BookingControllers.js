@@ -1,4 +1,6 @@
 const Booking = require('../Models/BookingModel');
+const Boarding = require('../Models/BoardingModel');
+const { createNotification } = require('./NotificationHelpers');
 
 // GET all bookings (admin)
 const getAllBookings = async (req, res) => {
@@ -55,6 +57,25 @@ const createBooking = async (req, res) => {
         });
 
         await booking.save();
+
+        const boarding = await Boarding.findById(boardingId).select('title contactEmail landlordName');
+        await createNotification({
+            recipientEmail: boarding?.contactEmail || '',
+            type: 'booking',
+            title: 'New booking received',
+            message: `${clientName} booked ${boardingTitle || boarding?.title || 'a boarding'}.
+Click to review the booking details.`,
+            meta: { bookingId: booking._id.toString(), boardingId, status: 'active' },
+        });
+
+        await createNotification({
+            recipientEmail: clientEmail,
+            type: 'booking',
+            title: 'Booking payment received',
+            message: `Your booking for ${boardingTitle || boarding?.title || 'this boarding'} has been received successfully.`,
+            meta: { bookingId: booking._id.toString(), boardingId, status: 'active' },
+        });
+
         return res.status(201).json({ message: "Booking created successfully", booking });
     } catch (err) {
         console.log(err);
@@ -85,6 +106,7 @@ const updateBookingStatus = async (req, res) => {
     }
 
     try {
+        const existingBooking = await Booking.findById(id);
         const booking = await Booking.findByIdAndUpdate(
             id,
             { bookingStatus },
@@ -93,6 +115,28 @@ const updateBookingStatus = async (req, res) => {
 
         if (!booking) {
             return res.status(404).json({ message: "Booking not found" });
+        }
+
+        if (existingBooking?.clientEmail) {
+            const statusTitle = bookingStatus === 'active'
+                ? 'Booking approved'
+                : bookingStatus === 'cancelled'
+                    ? 'Booking cancelled'
+                    : 'Booking completed';
+
+            const statusMessage = bookingStatus === 'active'
+                ? `Your booking for ${booking.boardingTitle || 'this boarding'} has been approved by admin.`
+                : bookingStatus === 'cancelled'
+                    ? `Your booking for ${booking.boardingTitle || 'this boarding'} has been cancelled.`
+                    : `Your booking for ${booking.boardingTitle || 'this boarding'} is now completed.`;
+
+            await createNotification({
+                recipientEmail: existingBooking.clientEmail,
+                type: 'booking',
+                title: statusTitle,
+                message: statusMessage,
+                meta: { bookingId: booking._id.toString(), boardingId: booking.boardingId, status: bookingStatus },
+            });
         }
 
         return res.status(200).json({ message: "Booking status updated", booking });
