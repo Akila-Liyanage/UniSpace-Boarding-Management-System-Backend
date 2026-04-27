@@ -1,4 +1,5 @@
 const MaintenanceRequest = require('../Models/MaintenanceRequestModel');
+const { createNotification } = require('./NotificationHelpers');
 
 const createMaintenanceRequest = async (req, res) => {
     try {
@@ -85,23 +86,63 @@ const updateMaintenanceStatus = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Invalid status value.' });
         }
 
+        const existing = await MaintenanceRequest.findById(id);
+        if (!existing) return res.status(404).json({ success: false, message: 'Maintenance request not found.' });
+
+        const prevStatus = existing.status;
         const now = new Date().toISOString();
 
-        const update = { status };
+        existing.status = status;
         if (status === 'accepted') {
-            update.acceptedById = acceptedById || '';
-            update.acceptedByName = acceptedByName || '';
-            update.acceptedAt = now;
+            existing.acceptedById = acceptedById || '';
+            existing.acceptedByName = acceptedByName || '';
+            existing.acceptedAt = now;
         }
         if (status === 'completed') {
-            update.completedAt = now;
+            existing.completedAt = now;
         }
         if (status === 'rejected') {
-            update.rejectedAt = now;
+            existing.rejectedAt = now;
         }
 
-        const request = await MaintenanceRequest.findByIdAndUpdate(id, update, { returnDocument: 'after' });
-        if (!request) return res.status(404).json({ success: false, message: 'Maintenance request not found.' });
+        const request = await existing.save();
+
+        // Notify the requester (boarding owner) when staff updates the request.
+        // Uses recipientEmail because frontend queries notifications by email.
+        if (prevStatus !== status && request.requesterEmail) {
+            const categoryLabel = String(request.category || 'maintenance');
+            const addressText = request.address ? ` (${request.address})` : '';
+
+            if (status === 'accepted') {
+                await createNotification({
+                    recipientEmail: request.requesterEmail,
+                    type: 'system',
+                    title: 'Maintenance request accepted',
+                    message: `Your ${categoryLabel} request${addressText} has been accepted${request.acceptedByName ? ` by ${request.acceptedByName}` : ''}.`,
+                    meta: { maintenanceId: String(request._id), status, category: request.category },
+                });
+            }
+
+            if (status === 'completed') {
+                await createNotification({
+                    recipientEmail: request.requesterEmail,
+                    type: 'system',
+                    title: 'Maintenance request completed',
+                    message: `Your ${categoryLabel} request${addressText} has been completed.`,
+                    meta: { maintenanceId: String(request._id), status, category: request.category },
+                });
+            }
+
+            if (status === 'rejected') {
+                await createNotification({
+                    recipientEmail: request.requesterEmail,
+                    type: 'system',
+                    title: 'Maintenance request rejected',
+                    message: `Your ${categoryLabel} request${addressText} has been rejected.`,
+                    meta: { maintenanceId: String(request._id), status, category: request.category },
+                });
+            }
+        }
 
         return res.status(200).json({ success: true, request });
     } catch (err) {
