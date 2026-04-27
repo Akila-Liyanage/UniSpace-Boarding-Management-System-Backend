@@ -1,11 +1,11 @@
 
 //b7Q8uKQAyqul7pUs
-require('dotenv').config();
+const path = require("path");
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
-const path = require("path");
 const routes = require("./Routes/UserRouters");
 const boardingRoutes = require("./Routes/BoardingRouters");
 const bookingRoutes = require("./Routes/BookingRouters");
@@ -15,6 +15,8 @@ const advanceRoutes = require("./Routes/AdvancePaymentRouters");
 const maintenanceRoutes = require("./Routes/MaintenanceRouters");
 const notificationRoutes = require("./Routes/NotificationRouters");
 const app = express();
+
+console.log(`🔐 Google Sign-In configured: ${process.env.GOOGLE_CLIENT_ID ? 'YES' : 'NO'}`);
 
 // Middleware
 app.use(express.json());
