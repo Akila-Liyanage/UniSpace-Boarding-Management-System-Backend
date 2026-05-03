@@ -38,7 +38,11 @@ app.use("/notifications", notificationRoutes);
 // MongoDB connection
 const PORT = process.env.PORT || 5000;
 
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb+srv://admin:b7Q8uKQAyqul7pUs@cluster0.rgvr9ow.mongodb.net/";
+const MONGODB_URI = process.env.MONGODB_URI;
+
+if (!MONGODB_URI) {
+    throw new Error('MONGODB_URI is not configured in ITPM-Back/.env');
+}
 
 app.listen(PORT, () => {
     console.log(`🚀 Server running on port ${PORT}`);
