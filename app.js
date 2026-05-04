@@ -44,9 +44,13 @@ if (!MONGODB_URI) {
     throw new Error('MONGODB_URI is not configured in ITPM-Back/.env');
 }
 
-app.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT}`);
-});
+module.exports = app;
+
+if (process.env.NODE_ENV !== 'production' || !process.env.VERCEL) {
+    app.listen(PORT, () => {
+        console.log(`🚀 Server running on port ${PORT}`);
+    });
+}
 
 mongoose.connect(MONGODB_URI)
     .then(() => {
